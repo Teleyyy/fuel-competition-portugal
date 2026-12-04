@@ -1,0 +1,95 @@
+{
+  "task": "Travel-time extension: rival proximity in drive minutes (owner protocol 'Travel-Time Extension: Measurement and Design' + addendum of 2026-11-21)",
+  "decision": "D-085",
+  "frozen_utc": "2026-11-21T19:30:00Z",
+  "author": "Claude (Code)",
+  "step0_findings": {
+    "existing_road_km": "Not OSRM. Pure-Python directed Dijkstra (python/build_road_graph_v1.py, build_road_pairs_40km_v1.py; outputs/road_network_v1, outputs/road_distance_40km_v1) on Geofabrik free GeoPackage gis_osm_roads_free, OSM date 2026-10-28 (data/external/osm_20261028/portugal.gpkg); drivable classes motorway..service; oneway from Geofabrik F/T/B; no turn restrictions, access or toll tags; objective minimum directed metres, cap 40 km.",
+    "existing_snapping": "Each site snapped to the nearest NON-motorway drivable edge within 250 m (D-051; station_attach.csv; median 5.6 m; 3,581/3,583 snapped). Access labels (D-045/D-046/D-048: access_road_class, access_mode on_carriageway/via_junction/none, ctrl_on_carriageway, ctrl_via_junction) come from the motorway-access pilot and site_context_v2; they were used as controls, not in snapping. Among non-service-area sites, 22 on_carriageway and 45 via_junction sites are mostly attached to forecourt service ways.",
+    "same_extract": "data/external/osm_20261028/portugal-261028.osm.pbf (Geofabrik, same 2026-10-28 snapshot; sha256 fb82d355bee4ecd1daad8eaec37decaf2ea37ab48bc364fba50ed7fffe299787).",
+    "consequence": "Because existing km are not from OSRM, OSRM distances are computed too and compared with existing directed km (correlation, median difference, share of pairs differing >10%)."
+  },
+  "engine": {
+    "osrm": "OSRM v26.10.0 official win32-x64 binaries (release asset node_osrm-v26.10.0-8-win32-x64-Release.tar.gz, sha256 0ea2fd28fe848a9c9fbd7f99e63caca774c4aa1f08770a13e45ba3b0128598f3) run locally; Docker/WSL not installed on this machine, native binaries are the same engine. Pipeline osrm-extract -> osrm-partition -> osrm-customize (MLD); table queries through the local Node binding (node_osrm.node), no HTTP server, nothing leaves the machine.",
+    "profile_source": "profiles/car.lua from npm @project-osrm/osrm@26.10.0 (sha256 57778a757711e2ebef95d304e03e6ddf1a5693110d13a151914642344d59fa66)."
+  },
+  "speed_profiles": {
+    "P1_main": {
+      "rule": "car.lua exactly as shipped.",
+      "class_speeds_kmh": {"motorway": 90, "motorway_link": 45, "trunk": 85, "trunk_link": 40, "primary": 65, "primary_link": 30, "secondary": 55, "secondary_link": 25, "tertiary": 40, "tertiary_link": 20, "unclassified": 25, "residential": 25, "living_street": 10, "service": 15},
+      "maxspeed": "WayHandlers.maxspeed: if maxspeed (or maxspeed:advisory, source:maxspeed, maxspeed:type) is tagged, it REPLACES the class speed and is multiplied by speed_reduction = 0.8; implicit codes use maxspeed_table/maxspeed_table_default (urban 50, rural 90, trunk 110, motorway 130; no 'pt:' exceptions in the table). Untagged ways use class speeds without speed_reduction.",
+      "penalties": "turn_penalty 7.5 s (sigmoid in angle, turn_bias 1.075), oncoming_turn_penalty 2.0 s, u_turn_penalty 20 s, traffic signals 2 s (lib/obstacles default), side_road_multiplier 0.8, lane_markings_penalty 0.75, turn restrictions on; weight_name routability; durations used (not weights)."
+    },
+    "P2_check": {
+      "rule": "P1 with class default speeds set to Codigo da Estrada limits: motorway 120, trunk (via reservada a automoveis) 100, primary/secondary/tertiary/unclassified (other roads outside built-up areas) 90, residential (built-up) 50. Links, living_street, service, maxspeed handling (incl. speed_reduction), penalties unchanged.",
+      "note": "Ways with a maxspeed tag keep the same speed as P1; P2 changes only untagged ways. Share of routable length with maxspeed tags is reported."
+    },
+    "P3_check": {
+      "rule": "P1 with every routable way located in the Area Metropolitana de Lisboa (NUTS III 2024, CAOP 2025) slowed by factor 1/1.39 and in the Area Metropolitana do Porto by 1/1.469 (TomTom Traffic Index 2025 peak/free-flow ratios supplied by the owner), implemented with OSRM location-dependent data (GeoJSON of the two NUTS III polygons built locally from CAOP 2025).",
+      "jrc": "Christodoulou et al. (2020) dataset not used: no point-to-point times were obtainable as a file in the time box; recorded as not used. No other discounts.",
+      "aglomeration_definition": "All roads inside the AML/AMP NUTS III polygons, because the TomTom city index refers to the metropolitan road network as a whole."
+    },
+    "uniform_scaling_principle": "A uniform rescaling of all speeds leaves the ranking of rivals unchanged and only relabels minute thresholds; the checks therefore change relative speeds (P2: across road classes; P3: big cities versus rest), not the level."
+  },
+  "snapping": {
+    "rule": "Each site enters OSRM at its existing km-network attachment point (nearest non-motorway drivable OSM way within 250 m, reconstructed from station_attach edge+offset on the stored edge geometry), so km and minutes share the attachment. OSRM then snaps that point to its routable network.",
+    "reporting": "Distribution of (a) the original attachment distance and (b) OSRM snap distance; every site with OSRM snap distance > 50 m or an unsnapped original is listed in a review file with its access labels; review is documented row by row; no automatic deletion.",
+    "access_labels": "Cross-tabulation of access_mode / ctrl_on_carriageway / ctrl_via_junction against snapping outcome is reported; service-area sites are excluded as focals and rivals, as in D-076."
+  },
+  "matrix": {
+    "sites": "All research_site_ids in research_v2/data/annual_reporting_roster.parquet (3,272) with site_context_v2 coordinates.",
+    "pairs": "All ordered pairs with straight-line distance <= 60 km, durations (s) and distances (m) from the OSRM table service, separately for P1, P2, P3.",
+    "direction": "Main: directed focal -> rival time. Check: mean of both directions (P1)."
+  },
+  "internal_checks": [
+    "implied speed (OSRM road km / minutes) by road class of the focal attachment and urban/rural type",
+    "share and list of pairs outside 5-130 km/h",
+    "correlation of road km and minutes, urban vs rural focal stations and pairs < 2 km",
+    "median minutes at 1 km and 1.5 km road distance (P1), urban and rural",
+    "OSRM km vs existing directed km: correlation, median difference, share of pairs with |difference| > 10%"
+  ],
+  "urban_rural": {
+    "indicator": "INE TIPAU, predominantly urban area (APU) vs rest, assigned by point-in-polygon of the site in CAOP 2025 freguesias.",
+    "vintage": "TIPAU 2025 (Deliberacao n.o 658/2025, Census 2021) is published but no freguesia file could be downloaded automatically (smi.ine.pt exports require a browser session). Required input: owner-provided TIPAU 2025 freguesia file. If unavailable, TIPAU 2014 file. The vintage used is reported in every output and in the limitations. Steps that need the indicator wait for the file; nothing else depends on it."
+  },
+  "estimation_common": "Annual common sample, outcome, controls S3 and S5, municipality x year FE, municipality clustering, ssc exactly as D-076 (results/primary_execution_v1); fuels 2101 and 3201; raw counts; rival groups: other-brand supermarket, other-brand non-supermarket, same brand, unknown (extended composition); only the proximity metric changes. Rival roster and counting rules identical to research_v2/code/prepare_unified_data.py (same year and fuel, destinations with service_area = 0).",
+  "grids": {
+    "fine": {"cumulative_min": [1, 2, 3, 4, 5, 6, 7.5, 10, 12.5, 15, 20], "bands": "(0,1],(1,2],(2,3],(3,4],(4,5],(5,6],(6,7.5],(7.5,10],(10,12.5],(12.5,15],(15,20]"},
+    "coarse": {"cumulative_min": [1, 5, 10, 15, 20, 25, 30], "bands": "(0,1],(1,5],(5,10],(10,15],(15,20],(20,25],(25,30]"},
+    "band_rule": "band k contains rivals with t_{k-1} < time <= t_k (t_0 = 0, time 0 in band 1), mirroring the km band rule; cumulative isochrones each in a separate regression, bands jointly in one regression.",
+    "within_variation": "For every coefficient report the standard deviation of the corresponding count within municipality x year (count minus its municipality-year mean)."
+  },
+  "comparisons": {
+    "C1_profile": "Band coefficients (fine and coarse) in minutes next to the D-076 km band profile (directed road), S3 and S5, both fuels, P1.",
+    "C2_invariance_main_test": "Basic-composition band models (other, same, unknown) with the OTHER-brand band counts interacted with the urban indicator (urban main effect included). Joint Wald test that all interaction coefficients are zero (municipality-clustered covariance), separately for km (D-076 20 directed-road bands), minutes fine and minutes coarse; S3 and S5; both fuels. Holm within comparison 2 over all its joint tests under a given profile.",
+    "C3_prediction": "Part D design with identical folds and scoring keys (spatial_prediction_v2 / v3_blocks): full models (type set and brand set) where the rival block is replaced: circle 2.5 km -> cumulative fine isochrone whose matched km (C6a) is closest to 2.5 km; 20 km bands -> fine minute bands and coarse minute bands. Baselines municipality x year and district x year (main supported subset and district full set). Report mean-fold RMSE difference minutes minus km (directed road, and Euclidean for information) in c/l and its across-fold SD.",
+    "C4_authority_screen": "Number of rival fascias (distinct brand_identity other than own; each generic site is its own identity; service areas excluded) within 10 minutes for urban stations and 20 minutes for rural stations, and within 20 minutes for supermarket stations (type hypermarket) regardless of area; distribution, share with fewer than four rival fascias, and regression of the relative price on that count in S3 and S5; under P1, P2 and P3.",
+    "C5_sensitivity": "C1 and C2 under P2 and P3; C1 also with symmetric (mean of both directions) P1 times; both grids.",
+    "C6_matched_reach": {
+      "a": "For every minute threshold t (both grids): km(t) = median existing directed road km over directed pairs (common-sample focal sites -> roster sites) whose P1 time lies in [0.95 t, 1.05 t]; also reported for urban and rural focals (information only).",
+      "b": "Counts at km(t) (cumulative) and in bands with matched km boundaries, from the existing directed road pair ledger with the same counting rules.",
+      "c": "Stacked estimation on the same sample: minute and matched-km equations stacked, all regressors and FE (municipality x year) interacted with an equation indicator, municipality clustering (suest analogue). Cumulative thresholds: all thresholds of a grid stacked jointly (one equation pair per threshold) so that the joint test has a known covariance. Bands: one stacked regression per grid.",
+      "d": "Tests: beta_min(t) = beta_km(km(t)) per pair; joint Wald over all bands of a grid; Holm within each grid.",
+      "e": "S3 and S5; both fuels; other-brand supermarket and other-brand non-supermarket counts (extended composition, same and unknown as controls); P1 main, P2 check.",
+      "f": "Pre-stated interpretation: the coarse 1-5 minute band mixes the zone with and without an effect; differences there may come from averaging. The fine grid and the joint test decide."
+    },
+    "inference": "Municipality-clustered errors in main tables; Conley 5 and 10 km (as R1) for the headline isochrones: cumulative fine thresholds whose matched km is closest to 1 km and to 2.5 km, S3 and S5, both fuels, extended composition."
+  },
+  "decision_rules": {
+    "statement": "Minutes 'change something' only if at least one holds under P1 and survives P2.",
+    "REACH": "Other-brand band coefficient stays negative (95% interval below zero) beyond the fine minute band containing the P1 median urban minutes at 1.5 km road distance, in at least two adjacent fine bands.",
+    "INVARIANCE": "Urban-rural gap rejected in km (Holm p < 0.05) and not rejected in minutes (fine grid).",
+    "PREDICTION": "Minutes reduce out-of-sample mean-fold RMSE by more than the across-fold SD of the difference, under both baselines.",
+    "SIGN_OR_SIZE": "Headline S5 other-brand supermarket coefficient (matched to 1 km and 2.5 km) changes sign or falls outside the km 95% interval.",
+    "STATISTICAL_CHANGE": "Joint Wald test of C6 rejects equality (Holm p < 0.05) in the fine grid under P1 and survives P2. Rejection only in the coarse grid is reported but does not by itself mean minutes change something.",
+    "otherwise": "The kilometre findings do not depend on the proximity metric. The authority screen is reported in all cases."
+  },
+  "limitations_always_stated": [
+    "Times are free-flow; congestion enters only P3 and only for Lisbon and Porto.",
+    "The network is static (2026-10-28 extract) while the panel covers 2019-2026.",
+    "Genakos and Kampouris (2026): counting rivals in isochrones may not capture substitution.",
+    "Which TIPAU vintage was used."
+  ],
+  "outputs": "research_v2/results/travel_time_v1/ (routing, matrices, checks, counts, estimates, figures, manifests); code research_v2/code/tt_*.{py,js,R}; OSRM data under research_v2/tools/osrm_26.10.0/build_P{1,2,3}/ (derived, reproducible).",
+  "rules": "No external routing services, no DGEG data or coordinates leave the machine; no variant selection by significance; all results reported; no commits; no deletion of earlier results."
+}

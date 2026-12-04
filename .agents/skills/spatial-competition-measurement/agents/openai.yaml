@@ -1,0 +1,4 @@
+interface:
+  display_name: "Spatial Competition Measurement"
+  short_description: "Build auditable geometry and route measures"
+  default_prompt: "Use $spatial-competition-measurement to construct or audit price-free spatial exposure measures."

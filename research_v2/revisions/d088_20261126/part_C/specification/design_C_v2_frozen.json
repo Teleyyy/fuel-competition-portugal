@@ -1,0 +1,146 @@
+{
+  "decision": "D-077",
+  "owner_request": "2026-11-17 Part C replacement for M5-M7",
+  "created_utc": "2026-11-17T21:46:34.576954+00:00",
+  "claim": "Descriptive differential cost transmission; no causal competition claim",
+  "fuels": [
+    "2101",
+    "3201"
+  ],
+  "daily_scope": [
+    "2019-01-01",
+    "2026-07-27"
+  ],
+  "cohort": "All distinct site-fuel keys in the D-076 primary common sample, with first-year exposure/type retained separately per fuel.",
+  "baseline_year": "First calendar year for the site-fuel key in the frozen D-076 common annual sample.",
+  "baseline_reason": "Owner-requested fixed initial exposure. Use that year's exact1.5km counts and record-year retailer type.",
+  "cohort_limit": "Regressions start after31December of the individual baseline year so the completed-year exposure is predetermined. Price snapshots before that date remain in the descriptive full-history panel.",
+  "outcome": "100 times Tuesday price minus immediately preceding Tuesday price, in c/l. Retain actual published prices and timestamps; no extra freshness screen and no gap filling.",
+  "station_type": "Fixed baseline2021 retailer type; oil_major reference, hypermarket/independent/generic indicators in A only.",
+  "exposures": "Fixed baseline2021 same-fuel annually reported OTHER-BRAND supermarket and remaining classified other-brand rival counts within1.5km straight line. Use D-076 exact counts and brand-identity handling; unknown rival counts are reported as coverage rather than reassigned.",
+  "brand_week_FE": "Brand proxy constructed from the original source IDs reporting at that Tuesday and source-record metadata. Canonical Cepsa/Moeve alias. Unique per-site-fuel-Tuesday labels required; generic/unbranded is a category rather than common ownership. Within-ID rebranding remains unverified.",
+  "common_AB_sample": "Per fuel, identical site-fuel-week keys for A and B, complete price change, current Tuesday record-brand proxy, five cost changes at calendar lags0..4 and four tax changes at lags0..3.",
+  "cost_source": "outputs/erse_weekly_costs_v1/weekly_costs.csv; refined product quotation plus freight, EUR/l converted to c/l.",
+  "cost_timing": "At Tuesday week t, lag0 uses the most recent COMPLETED quotation week, Monday(t)-7 days. Lag l uses that quotation week minus7*l days. Quotation dates and report publication dates are distinct; this is not a real-time forecast.",
+  "cost_change": "Reuse verified weekly_change_eur_l; never cross the diesel UK/ARA index switch, missing quote week or inconsistent index.",
+  "cost_signs": "positive=max(delta_cost,0); negative=min(delta_cost,0), signed negative values.",
+  "tax_source": "Daily reconstructed ISP+carbon series. Tuesday specific_mcent/1000 gives c/l. Tax delta is current Tuesday minus previous Tuesday. Calendar lags0..3 use exact seven-day shifts; missing tax values remain unknown.",
+  "cost_coverage": "Price history spans2019-2026, but regression period is the supported intersection of ERSE/tax calendars, with actual dates reported. No invented pre2022 costs.",
+  "models": {
+    "A": "delta_price ~ sum_lags0to4[(cost_positive_lag * Z)+(cost_negative_lag * Z)] + sum_taxlags0to3[tax_lag * Z] | site + calendar_week",
+    "B": "same interactions for two rival-count Z only | site + brand_proxy^calendar_week"
+  },
+  "Z_A": [
+    "type_hypermarket",
+    "type_independent",
+    "type_generic",
+    "other_supermarkets_1500m",
+    "centred_other_non_supermarkets_1500m"
+  ],
+  "Z_B": [
+    "other_supermarkets_1500m",
+    "centred_other_non_supermarkets_1500m"
+  ],
+  "centering": "Per fuel, centre remaining-rival count at the median among baseline oil-major cohort sites, recorded before fitting.",
+  "no_static_controls": "Population, access and ambient traffic are time invariant and absorbed by site effects.",
+  "standard_errors": {
+    "cluster": [
+      "municipality",
+      "calendar_week"
+    ],
+    "settings": "fixest ssc K.adj TRUE,K.fixef nonnested,G.adj TRUE,G.df min,t.df min",
+    "covariance": "Save raw two-way matrix without PSD repair and its eigenvalues. For non-PSD matrices use the explicitly flagged fixest repaired matrix and also report contrast raw variances/SE when nonnegative. Never silently discard repairs.",
+    "intervals": "Pointwise95% t reference with min(municipalities,weeks)-1 df; also save family-adjusted Holm p-values across all non-reference reported R+/R-/A contrasts in A/B and both fuels.",
+    "aliasing": "Export absorbed terms and mark any contrast that needs them not estimable. Do not replace an absorbed coefficient by zero."
+  },
+  "responses": {
+    "horizons": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "impulses_cents": [
+      10,
+      -10
+    ],
+    "positive": "R+(h)=10 sum_l=0..h beta_positive_l * profile_difference_Z",
+    "negative": "R-(h)=-10 sum_l=0..h beta_negative_l * profile_difference_Z",
+    "asymmetry": "A(h)=R+(h)+R-(h), using full saved covariance, including positive-negative cross-covariances.",
+    "interpretation": "Cumulative DIFFERENCES in price-level reactions relative to the reference. Unrestricted week or brand-week effects absorb the common response; absolute national or profile pass-through is not identified.",
+    "A_profiles": {
+      "network_no_supermarket_reference": {
+        "type_hypermarket": 0,
+        "type_independent": 0,
+        "type_generic": 0,
+        "other_supermarkets_1500m": 0,
+        "centred_other_non_supermarkets_1500m": 0
+      },
+      "network_one_supermarket": {
+        "type_hypermarket": 0,
+        "type_independent": 0,
+        "type_generic": 0,
+        "other_supermarkets_1500m": 1,
+        "centred_other_non_supermarkets_1500m": 0
+      },
+      "supermarket_station": {
+        "type_hypermarket": 1,
+        "type_independent": 0,
+        "type_generic": 0,
+        "other_supermarkets_1500m": 0,
+        "centred_other_non_supermarkets_1500m": 0
+      }
+    },
+    "reference": "R=0 for the network_no_supermarket reference by normalization, not a measured zero national response.",
+    "B_profiles": {
+      "one_additional_other_brand_supermarket": {
+        "other_supermarkets_1500m": 1,
+        "centred_other_non_supermarkets_1500m": 0
+      },
+      "one_additional_other_brand_non_supermarket": {
+        "other_supermarkets_1500m": 0,
+        "centred_other_non_supermarkets_1500m": 1
+      }
+    },
+    "B_limit": "No separate own-format contrast under brand-week effects."
+  },
+  "episodic_figure": {
+    "source": "D-076 Part0 daily national median/P10/P90, all available working_v2 sites, unweighted by quantities",
+    "window_days": [
+      -56,
+      56
+    ],
+    "episodes": {
+      "COVID": "2020-03-11",
+      "Ukraine": "2022-02-24",
+      "OPEC_plus": "2022-10-05",
+      "Hormuz": "2026-02-28"
+    },
+    "purpose": "Contextual descriptive plots, not four additional fitted shock models."
+  },
+  "outputs": [
+    "full Tuesday panel",
+    "baseline exposure and exclusion tables",
+    "supported regression sample and calendar",
+    "four model registries",
+    "all cost and tax coefficients",
+    "raw and used covariance matrices",
+    "all150 profile/horizon/metric contrasts including normalized reference rows",
+    "main differential-response figures",
+    "four-episode descriptive figure",
+    "versioned source and output hashes"
+  ],
+  "history": "Prior M5-M7 remain archived evidence. Manuscript selection changes only in a subsequent editorial build.",
+  "version": 2,
+  "supersedes_sha256": "7f51d7bef50e23e1a1cb757cd4e6eaa1b519027d860c69b41f31c6439afb74ca",
+  "amendment": "Owner clarification: first eligible D-076 year per site-fuel replaces shared2021. No Part C model had been estimated under v1.",
+  "role_in_manuscript": "One response figure and paragraph in the common-changes chapter, full numerical table in the appendix, one sentence on the identification attempts. Prior M5-M7 remain historical appendix material.",
+  "interpretation_rules": [
+    "Retailer format is observed/proxied; pricing authority is not. VersionA compares supermarket, independent and generic types with oil-major types rather than proven local versus central decision makers.",
+    "Small estimates or nonsignificant tests alone do not demonstrate equal responses. Interpret confidence intervals and magnitudes.",
+    "Common movement is documented by descriptive prices/synchronisation evidence. This model tests differential response and does not estimate the common pass-through under unrestricted week effects.",
+    "Report responses and asymmetry for every declared horizon regardless of direction.",
+    "These episodes do not define the regression sample; all eligible weekly costs enter."
+  ]
+}

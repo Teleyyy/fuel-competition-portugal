@@ -1,0 +1,4 @@
+interface:
+  display_name: "Research Data Governance"
+  short_description: "Audit data identity, joins, and lineage"
+  default_prompt: "Use $research-data-governance to audit this data operation and produce reproducible integrity evidence."

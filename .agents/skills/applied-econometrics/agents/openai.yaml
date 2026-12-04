@@ -1,0 +1,4 @@
+interface:
+  display_name: "Applied Econometrics"
+  short_description: "Preflight and run registered econometric designs"
+  default_prompt: "Use $applied-econometrics to preflight this design or execute its approved registered specification."

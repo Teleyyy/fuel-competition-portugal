@@ -1,0 +1,195 @@
+{
+  "decision": "D-076",
+  "status": "OWNER_AUTHORISED_EXPLORATORY_DESCRIPTIVE_VERSION",
+  "created_utc": "2026-11-17T20:36:12.370202+00:00",
+  "root": "research_v2",
+  "legacy_outputs": "read only",
+  "scope": [
+    "part_0_data_description",
+    "part_A_unified_spatial_ladder",
+    "part_B_descriptive_network_patterns"
+  ],
+  "primary_fuels": [
+    "2101",
+    "3201"
+  ],
+  "appendix_fuels": [
+    "2105",
+    "3400"
+  ],
+  "years": [
+    2019,
+    2020,
+    2021,
+    2022,
+    2023,
+    2024,
+    2025
+  ],
+  "radii_km": [
+    0.5,
+    1,
+    1.5,
+    2,
+    2.5,
+    3,
+    3.5,
+    4,
+    4.5,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    12.5,
+    15,
+    17.5,
+    20,
+    25
+  ],
+  "outcome": "Reuse saved annual relative_price_cents from working_v2, primary coverage >=180 days. National daily median remains the original eligible-site benchmark; never recompute by model sample.",
+  "unit": "site-fuel-year",
+  "weights": "equal site-fuel-year",
+  "primary_days": 180,
+  "common_sample": "Per fuel, identical keys across all primary ladders, metrics, forms, circle/band and composition variants. Exclude service areas, border distance <=25000m, ambiguous focal record-year brand/type, missing 250m-max or 2500m-mean traffic or population/access, unsnapped focal roads, then municipality-year singletons once.",
+  "rival_roster": "All annually reported same-fuel physical sites, irrespective of 180-day price coverage; exclude self and service-area destinations in primary.",
+  "metrics": [
+    "euclidean",
+    "directed_road"
+  ],
+  "forms": [
+    "raw",
+    "log1p"
+  ],
+  "geometric_rule": "Euclidean thresholds use existing metric pair distances, lower-open upper-closed bands, first band [0,500]. Directed graph distance includes no turn/access/congestion model.",
+  "brand_policy": {
+    "annual": "Build distinct canonical metadata brands among reporting original IDs for each physical site and year, irrespective of price value. Record-year proxies, not verified within-ID histories.",
+    "alias": {
+      "cepsa": "moeve"
+    },
+    "unbranded": "Generic/unbranded outlets have individual site-specific brand identities for same/other-rival counting. Never infer shared ownership from GENERICO.",
+    "ambiguity": "Exclude focal sites with multiple or missing canonical year labels; retain unresolved rivals as unknown counts and include the unknown count or band-count vector as nuisance exposures alongside same/other counts.",
+    "current_sensitivity": "Use existing current-site labels for R7; preserve unknown and generic handling.",
+    "type": "Existing retailer taxonomy joined to source-record labels; conflicting annual types are ambiguous.",
+    "brand_FE": "Use brand category, collapsing generic outlets to the unbranded category, rather than a separate FE per physical site. Identity keys for counting and category keys for FE are distinct."
+  },
+  "groups": {
+    "basic": [
+      "other_brand",
+      "same_brand",
+      "unknown_brand"
+    ],
+    "extended": [
+      "other_supermarket",
+      "other_non_supermarket",
+      "same_brand",
+      "unknown_brand_or_type"
+    ]
+  },
+  "ladder": {
+    "S0": {
+      "controls": [],
+      "FE": [
+        "municipality^year"
+      ]
+    },
+    "S1": {
+      "add": [
+        "log1p(pop_ring_0_1km)",
+        "log1p(pop_ring_1_2_5km)",
+        "log1p(pop_ring_2_5_5km)",
+        "log1p(pop_ring_5_10km)",
+        "log1p(pop_ring_10_20km)",
+        "log1p(pop_ring_20_40km)"
+      ]
+    },
+    "S2": {
+      "add": [
+        "a_junction",
+        "ctrl_on_carriageway",
+        "ctrl_via_junction"
+      ]
+    },
+    "S3": {
+      "add": [
+        "log1p(traffic_max_lv_adt_250m)",
+        "log1p(traffic_mean_lv_adt_2500m)"
+      ]
+    },
+    "S4": {
+      "add": [
+        "retailer_type_record_year"
+      ],
+      "reference": "oil_major"
+    },
+    "S5": {
+      "replace_type_with": "brand_record_year",
+      "retain": "S0-S3"
+    }
+  },
+  "traffic": {
+    "local": "Maximum valid LV_ADT over unique NILU road links at distance <=250m from the corrected site point.",
+    "area": "Arithmetic mean of valid LV_ADT over unique NILU road links at distance <=2500m. Link segmentation affects weighting; distinct from length-weighted exposure.",
+    "units": "Modelled light vehicles/day on a link; reference year unresolved.",
+    "old": "Existing nilu_area_lv_adt_250m is a length-weighted mean of link LV_ADT clipped to a 250m circle, not a sum or maximum. R9 uses it alone.",
+    "missing": "No link is missing, never zero. Actual source zeros are retained."
+  },
+  "inference": {
+    "primary": "municipality clusters across all years; fixest SSC K.adj TRUE K.fixef nonnested G.adj TRUE G.df min t.df min",
+    "pointwise": "95% t intervals with actual covariance degrees of freedom",
+    "multiplicity": "Also export Holm-adjusted p-values and Bonferroni intervals separately within every fuel x specification variant x model design x metric x form across all ladder rival coefficients. Pointwise values remain explicitly labelled.",
+    "rank": "Export aliased/absorbed terms as not estimable. Never silently drop an output cell or switch samples."
+  },
+  "prediction": {
+    "folds": 10,
+    "grid_m": 20000,
+    "seed": 20261117,
+    "group": "all years/fuels of one site in one fold",
+    "support": "One common held-out scoring mask per fuel across all model variants; training-supported municipality-year and for S5 brand levels. Export unsupported rows.",
+    "ladder": "FE only, then rivals at2.5km or jointbands (each metric/form), population,access,traffic,type, then replace type by brand.",
+    "comparison": "Paired fold differences with t9 pointwise intervals; also pooled RMSE. Optional Shapley is exploratory and conditional on feasible computation."
+  },
+  "robustness": {
+    "execution": "R1-R9,R11 primary fuels, raw counts,S3/S4, both metrics, all circles and bands; R10 premium fuels full ladder. Each changes only stated design choice. Recompute identical within-variant sample then report difference from main; sample-changing variants are explicitly marked.",
+    "R1": "Spatial Conley 5km/10km; pooled repeated site-year observations require documented temporal covariance handling, export as not run if unverified.",
+    "R2": "Radius-matched population for circles; six fixed population rings for bands.",
+    "R3": "Motorway400m and one-direction600m from source flags; log incomplete evidence rather than invent flags.",
+    "R4": "Include service areas as focal and rivals plus service_area indicator; recalculate both exposures and sample.",
+    "R5": "Border buffers0km/40km.",
+    "R6": "Total rivals instead of brand split.",
+    "R7": "Current brand/type labels.",
+    "R8": "max(i->j,j->i) from actual reciprocal ledger status; no single-route substitution.",
+    "R9": "Only inherited length-weighted250m traffic instead of new two-variable block; fixed complete-case sample to isolate specification.",
+    "R10": "2105/3400 full main ladder with fuel-specific common keys.",
+    "R11": "120days; reconstruct original national daily benchmark policy consistently, never simply reuse180-day eligible rows."
+  },
+  "descriptive_0": {
+    "price": "Two primary fuels, full observed history in working_v2, raw extract for all-product counts and original-ID reporting.",
+    "denominators": "Report actual denominators in every output. Distinguish physical sites, administrative records, site-fuel-days, distinct updates and observed adjacent-day transitions.",
+    "reporting": "First/last reports and interruptions are reporting events, not certified openings/closures.",
+    "price_changes": "Only consecutive calendar days with two usable prices; no bridging gaps.",
+    "timestamp_heatmap": "Distinct source StationId-FuelId-PriceLastUpdated events within supplied observation window; duplicate carried-forward rows removed. Dates/hours as supplied, time zone unresolved. Separately identify updates linked to observed price changes.",
+    "aggregation": "Compare daily price path to Tuesday carry-through and calendar-week mean only on observed days and supported site-weeks. Label reconstruction loss separately from variance of aggregated series. No invented daily prices.",
+    "unverified_numbers": "17%,57%,18%,10% in owner brief are hypotheses to recompute, never targets.",
+    "figures": [
+      "reporting_sites_time",
+      "change_weekday_share",
+      "update_weekday_hour_heatmap",
+      "changes_per_week_by_brand",
+      "positive_negative_price_change_distribution"
+    ]
+  },
+  "part_B": {
+    "pricing_authority": "Describe synchronisation and persistent gaps. No central/local control classification as a fact.",
+    "network_grouping": "Prefer individual brands. If high/low synchronisation groups are created, fix their grouping from an earlier disjoint calibration period and report membership and thresholds; no outcome-selected whole-period grouping.",
+    "rolling_decomposition": "12-month windows, balanced site panel within each window; report composition/counts and interpret changes conditionally."
+  },
+  "corrections_to_owner_brief": [
+    "Different outlets sharing a brand can still compete; common ownership is unobserved. Same-brand counts capture affiliation.",
+    "Population, road and modelled-traffic controls have potential sorting/endogeneity and vintage limitations; no causal clean-controls claim.",
+    "Raw rival coefficients for joint rings and separate cumulative radii have different conditioning sets; visual comparisons must state this.",
+    "Log1p marginal price changes depend on initial count; do not describe the coefficient as cents per additional competitor.",
+    "Specification is frozen before new price modelling, with acknowledged exposure to earlier findings; this is not a prospective preregistration."
+  ]
+}

@@ -1,0 +1,4 @@
+# Narrow, project-local environment for static_euclidean_pairs_v1 only.
+# This is not a repository-wide lockfile and does not provision QGIS/GDAL tooling.
+duckdb==1.4.3
+pyproj==3.7.1

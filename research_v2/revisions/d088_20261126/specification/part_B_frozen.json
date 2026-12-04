@@ -1,0 +1,77 @@
+{
+  "task": "Part B — Common Changes, Persistent Gaps: descriptive core (D-078)",
+  "frozen_utc": "2026-11-17T23:30:00Z",
+  "author": "Claude (Code); figures and maps may be delegated to Positron under this spec",
+  "parent_D076_part_B": "No central/local control classification as fact; prefer individual brands; 12-month windows with within-window support; report composition/counts.",
+  "fixes_vs_stage_134": ["record-year brand labels instead of current brand", "full 2019-01-01..2026-07-27 history instead of 51 recent Tuesdays"],
+  "source": {
+    "prices": "data/derived/working_v2/prices.parquet (resolver analysis/ACTIVE_DATASET.json; price_analysis, key research_site_id/Date/FuelId)",
+    "source_records": "data/derived/working_v2/source_records.parquet",
+    "metadata": "data/derived/working_v2/station_metadata.csv (district, municipality per research_site_id)",
+    "context": "outputs/labels/site_context_v2/site_context_v2.csv (corrected v2 lat/lon, service_area)",
+    "taxonomy": "data/manual/reference/retailer_type_map_v0.csv"
+  },
+  "fuels": {"main": "2101 simple diesel", "secondary": "3201 simple gasoline 95"},
+  "brand_labels": {
+    "rule": "Exactly the D-076 record-year rule of research_v2/code/prepare_unified_data.py: brands of all source StationIds reporting for the physical site in the calendar year, via station metadata brand_norm, cepsa->moeve; unique non-null brand -> brand_record_year; unique type_l1 -> type; generic/generico/sem marca -> site-specific identity SITE:<id>.",
+    "extension": "Same rule applied to 2026 (Jan 1 - Jul 27).",
+    "gate": "Recomputed 2019-2025 labels must equal research_v2/data/annual_brand_labels.csv row for row; otherwise stop.",
+    "ambiguous": "Site-years with no unique brand are excluded from brand-based statistics and counted.",
+    "limits": "A rebrand that keeps the same StationId, or a change within a calendar year, is not captured: proxy, not verified history. Same brand is not proof of common ownership or price-setting."
+  },
+  "groups": {"major": "type oil_major", "supermarket": "type hypermarket", "other": "independent, generic, unknown"},
+  "weekly_unit": {
+    "observation": "Tuesday posted price (price_analysis, cents/litre) of each site-fuel; week = ISO week starting Monday. Daily data remain the source; Tuesday sampling follows Part C and stage 134 (Monday is the modal change day, so Tuesday reflects the week's update).",
+    "freshness": "fresh if update_age_max <= 2 days on that Tuesday. All B statistics use fresh observations only; share of non-fresh Tuesdays reported by year and fuel.",
+    "weekly_change": "delta = price(t) - price(t-7 days), defined only if both Tuesdays exist and both are fresh (fresh pair).",
+    "move": "mover if |delta| >= 0.05 cents (prices are on a 0.1 cent grid); direction up/down/none."
+  },
+  "support": {
+    "dynamic_site_year": "site-fuel-year eligible for synchronisation if >= 26 fresh pairs in that calendar year (2026: >= 13).",
+    "level_site_year": "site-fuel-year eligible for levels/persistence if >= 26 fresh Tuesdays (2026: >= 13).",
+    "brand_national": "a brand is reported nationally in a year if >= 20 eligible sites; otherwise pooled into its group only.",
+    "brand_district_cell": "brand x district x week cell enters within-brand-district statistics if >= 3 movers-eligible sites present that week.",
+    "composition_sensitivity": "Constant-composition panel: sites eligible in every year 2019-2025 with an unchanged brand_identity across those years; all synchronisation and decomposition shares recomputed on it."
+  },
+  "a_synchronisation": {
+    "weekly_cell_statistics": "For a set of eligible sites with fresh pairs in week t: N sites, n_up, n_down movers. Pair same-direction probability S = [n_up(n_up-1) + n_down(n_down-1)] / [N(N-1)]. Conditional direction agreement D = same-direction pairs / pairs of two movers.",
+    "scopes": {
+      "within_brand_national": "all eligible sites of one brand nationally (brands with national support)",
+      "within_brand_district": "sites of one brand in one district (cells with support)",
+      "cross_brand_district": "pairs of sites in the same district with different brand_identity (computed as all district pairs minus within-identity pairs)",
+      "cross_brand_national": "pairs of sites with different brand_identity nationally"
+    },
+    "independence_benchmark": "Each eligible site-year has own empirical probabilities p_up, p_down (share of its fresh pairs in that year moving up/down). Expected S under independence for the same pairs: sum over pairs of (p_up_i p_up_j + p_down_i p_down_j), computed by sums of p and p^2 within the cell. Excess = S - S_indep; ratio = S / S_indep.",
+    "aggregation": "Yearly, per fuel and scope (and per brand for national/brand-district), pair-weighted over weeks: sum of same-direction pairs / sum of pairs; same for benchmark. Brand-district aggregated over all supported cells of the brand.",
+    "reading": "within_brand_national vs within_brand_district: if district-level within-brand agreement is not higher than national, common changes are national rather than regional. Synchronisation is compatible with, but does not establish, central price setting."
+  },
+  "b_decomposition": {
+    "outcome": "fresh Tuesday price P_it (cents/litre), eligible level site-years, by fuel and calendar year (2026 partial, flagged).",
+    "method": "Sequential least-squares fits within each fuel-year: M1 week FE; M2 brand_category x week FE; M3 brand_category x week FE + site x brand spell FE. Shares of total variance of P: common week = R2(M1); brand-week = R2(M2)-R2(M1); persistent site = R2(M3)-R2(M2); residual = 1-R2(M3). Sequential order stated; shares are not order-free.",
+    "brand_category": "brand_record_year; generic sites collapse to category 'generic' (D-076 brand_FE rule); site spell = site x brand_identity, so a site that changes brand label forms separate spells.",
+    "also": "Same shares on relative price P - week mean (i.e. excluding the common week component) and on the constant-composition panel."
+  },
+  "c_persistence": {
+    "annual_position": "For eligible level site-years: r1 = mean over fresh Tuesdays of (P - national fresh mean of that week); r2 = mean of (P - brand_category x week mean), the latter only where the brand-week cell has >= 3 sites.",
+    "statistics": "Spearman rank correlation of r between consecutive years for sites eligible in both (all; and unchanged brand_identity); quintile transition matrix (quintiles within fuel-year) pooled over year pairs, overall and by group of year t; share staying in same quintile and in top/bottom quintile.",
+    "years": "2019->2020 ... 2024->2025; 2025->2026(partial) reported separately."
+  },
+  "d_maps": {
+    "site_value": "Persistent relative level per site-fuel: mean of annual r1 (version i) and r2 (version ii) over eligible years 2019-2025, sites with >= 2 eligible years; brand spell changes do not split a site on the map, the r2 version uses each year's own brand.",
+    "main": "Diesel, version ii in main text, version i alongside; gasoline 95 appendix.",
+    "layout": "Mainland Portugal with insets for Lisbon and Porto metropolitan areas; municipality aggregation variant (median site value, municipalities with >= 3 sites, others hatched/grey); service-area sites drawn with a distinct marker; diverging palette centred on zero, symmetric limits from the 2nd/98th percentiles, values beyond clipped and stated.",
+    "boundaries": "Official CAOP (DGT) municipality/district boundaries downloaded as a file and rendered locally. No station data or coordinates are sent to any external service or tile server.",
+    "file": "results/part_B_v1/site_persistent_levels.csv (local only; contains coordinates)."
+  },
+  "e_time_series": {
+    "weekly": "Per fuel and week: mean fresh price by group (major, supermarket, other) and all; gaps supermarket-major and other-major; SD of r1-type relative price (P - week mean) across sites, and SD within brand (P - brand-week mean); site counts by group.",
+    "composition": "Yearly and weekly counts of sites by group, plus eligible site counts, so composition change is visible next to every series."
+  },
+  "outputs": {
+    "panel": "research_v2/data/part_B/weekly_panel.parquet, site_year_labels.parquet, site_attributes.csv",
+    "results": "research_v2/results/part_B_v1/ (tables + manifest)",
+    "code": "research_v2/code/part_B_build_panel.py, research_v2/code/part_B_analysis.py, research_v2/code/part_B_decomposition.R",
+    "figures": "research_v2/figures/B_*.{pdf,png} (may be produced by Positron)"
+  },
+  "interpretation_rules": "Descriptive. Pricing authority is unobserved: synchronisation is compatible with, but does not prove, centralised price setting; record-year labels do not resolve all rebrandings; first/last reporting is not opening/closing."
+}

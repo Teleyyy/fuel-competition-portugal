@@ -1,0 +1,4 @@
+interface:
+  display_name: "Econometric Audit"
+  short_description: "Audit provenance, inference, and research claims"
+  default_prompt: "Use $econometric-audit to perform a bounded evidence-first audit and record actionable findings."

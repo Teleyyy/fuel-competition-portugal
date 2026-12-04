@@ -1,0 +1,4 @@
+interface:
+  display_name: "Station Identity and Labeling"
+  short_description: "Review station identity with human gates"
+  default_prompt: "Use $station-identity-and-labeling to prepare evidence-backed labels and an ambiguity review queue."

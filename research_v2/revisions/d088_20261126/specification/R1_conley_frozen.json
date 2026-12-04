@@ -1,0 +1,15 @@
+{
+  "task": "R1 — Conley spatial-HAC inference for the headline grid (D-078, D-080)",
+  "frozen_utc": "2026-11-18T01:10:00Z",
+  "author": "Claude (Code)",
+  "parent": {"design_D076_sha256": "8a4973600610fe0d5b87eb80a724d5fd6688478775724236976f6b34961fe3c3",
+             "results": "results/primary_execution_v1 (all_coefficients.csv, model_registry.csv)"},
+  "definition_D076": "Spatial Conley 5 km / 10 km; repeated site-year observations need documented temporal covariance handling.",
+  "temporal_handling": "fixest::vcov_conley has no time dimension: every pair of observations whose sites lie within the cutoff is treated as correlated, in any years. Hence (i) all years of the same site are freely correlated (distance 0), and (ii) a site's year-t observation is freely correlated with neighbours' observations in every year. This is unrestricted temporal dependence within the cutoff, strictly more permissive than same-year-only spatial dependence; it nests site-level clustering of the same site. Kernel uniform (fixest), distance 'spherical', pixel 0.",
+  "coordinates": "lat/lon (WGS84) columns of the model frames (corrected v2 coordinates).",
+  "grid": "fuels 2101/3201; metric euclidean; form raw; compositions basic AND extended (superset: extended carries the other-brand supermarket split used in the narrative; not a selection); steps S3 and S5; designs circle 1 km, circle 2.5 km, joint 20 bands. 2x2x2x3 = 24 models; cutoffs 5 and 10 km each.",
+  "replication_gate": "Refit each model from the saved model frame with the exact registry formula; nobs, sample_key_sha256 and every coefficient must match all_coefficients.csv (|diff| <= 1e-8) and the municipality-cluster SE must match std_error (rel. diff <= 1e-6). Failure stops the run.",
+  "covariance": "vcov_conley(cutoff = 5 or 10, distance = 'spherical', ssc = same ssc as D-076 main, vcov_fix = FALSE). Eigen spectrum exported; non-PSD reported as such and those intervals flagged, never repaired silently.",
+  "inference": "Normal-reference 95% intervals and p-values for Conley (no cluster degrees of freedom are defined); main municipality-cluster results shown alongside unchanged. Report all rival coefficients of each model (pointwise), plus Holm within each fuel x composition x step x design x cutoff family of rival terms.",
+  "outputs": "results/R1_conley_v1/ (replication_gate.csv, conley_coefficients.csv, eigenvalues.csv, warnings.csv, manifest.json); code code/run_R1_conley.R"
+}

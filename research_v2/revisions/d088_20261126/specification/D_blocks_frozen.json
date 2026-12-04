@@ -1,0 +1,53 @@
+{
+  "task": "D — full predictive block decomposition (D-078) and district-year second baseline (D-079)",
+  "frozen_utc": "2026-11-17T23:05:00Z",
+  "author": "Claude (Code), coordinator; executor Positron",
+  "parent": {
+    "design_D076_sha256": "8a4973600610fe0d5b87eb80a724d5fd6688478775724236976f6b34961fe3c3",
+    "cv_results": "research_v2/results/spatial_prediction_v2",
+    "cv_code": "research_v2/code/run_spatial_cv.R",
+    "model_registry": "research_v2/results/primary_execution_v1/model_registry.csv",
+    "frames": "research_v2/data/model_frames/{2101,3201}_{euclidean,directed_road}.parquet",
+    "district_lookup": "research_v2/data/municipality_district_lookup.csv (sha256 3b1f208e193130721a85c47562c97fb52b5e717776b057eb0a708e964bf208cf)"
+  },
+  "cells": "fuel {2101,3201} x metric {euclidean, directed_road} x rival design {circle 2.5 km, joint 20 bands} = 8 cells; raw counts, basic composition (other/same/unknown).",
+  "folds_and_keys": "Use spatial_site_folds.csv from spatial_prediction_v2 as saved (do not regenerate); test rows per fold built by the exact v2 rule (training-supported municipality-year, brand_record_year and type_l1_record_year). Each fold's sorted scoring-key SHA-256 must equal scoring_support.csv of v2. One common scoring mask for every subset within a fuel.",
+  "replication_gate": "Before any new subset: refit the v2 ladder (FE, S0..S5) for all 8 cells x 10 folds with the v2 code path and reproduce every fold rmse_cents and squared_error in v2 fold_scores.csv to |diff| <= 1e-9 relative. If any cell fails, stop and report; no new results.",
+  "blocks": {
+    "definition": "Block term sets are the exact set differences between consecutive registry formulas of the same cell (no hand-typed term lists).",
+    "R_rivals": "terms(S0) minus FE formula: cum_other_5/cum_same_5/cum_unknown_5 for circle 2.5 km, or the 60 band counts for bands",
+    "P_population": "terms(S1) minus terms(S0): six log1p population rings",
+    "A_access": "terms(S2) minus terms(S1): a_junction, ctrl_on_carriageway, ctrl_via_junction",
+    "T_traffic": "terms(S3) minus terms(S2): log1p max LV ADT 250 m, log1p mean LV ADT 2500 m",
+    "K_type": "terms(S4) minus terms(S3): i(type_l1_record_year, ref='oil_major')",
+    "K_brand": "S5 minus S3: brand_record_year as an additional fixed effect",
+    "always_in": "municipality^year fixed effects (main) — every subset including the empty one"
+  },
+  "subsets": "Set TYPE = {R,P,A,T,K_type}; set BRAND = {R,P,A,T,K_brand}. Each has 32 subsets; 16 subsets without K are shared. Unique subsets = 16 x 3 = 48 per cell; empty subset = FE-only. 48 x 8 cells x 10 folds = 3,840 unique fits; shared fits computed once and reused for both sets.",
+  "estimation": "fixest::feols with the same options as v2 (fixef.rm='none'; vcov irrelevant for prediction, keep v2 call). Term order inside a formula follows the registry order. Any fit error, dropped term or NA prediction on the common mask is logged, never silently skipped; an NA prediction stops the run as in v2.",
+  "metrics": {
+    "fold_rmse": "RMSE_f(S) = sqrt(mean over scored rows in fold f of (y - yhat_S)^2), cents/litre.",
+    "mean_fold_rmse": "mean over 10 folds of RMSE_f(S). PRIMARY quantity for Shapley, leave-one-block-out and intervals.",
+    "pooled_rmse": "sqrt of mean squared error over all scored rows of all folds. Reported in the ladder table as a separate, labelled column; never mixed with the Shapley decomposition.",
+    "r2_oos_vs_train_mean": "1 - SSE(S)/SSE(train-mean), where the benchmark predicts, for each fold, the mean of relative_price_cents in that fold's training rows; pooled over folds. Conventional out-of-sample R^2.",
+    "r2_oos_vs_FE": "1 - SSE(S)/SSE(FE-only), pooled over folds: share of the FE-only out-of-sample squared error removed by the blocks.",
+    "fold_r2": "both R^2 versions also per fold."
+  },
+  "shapley": "Value v_f(S) = RMSE_f(empty) - RMSE_f(S) per fold. Exact 5-player Shapley phi_f(j) = sum over S not containing j of |S|!(4-|S|)!/5! [v_f(S u j) - v_f(S)], separately for set TYPE and set BRAND. Point estimate = mean over folds of phi_f(j), which equals the Shapley value of the mean-fold RMSE improvement (linearity). Efficiency check: sum_j phi_f(j) = v_f(full) to 1e-10. Interval = mean +/- t(0.975, 9) * sd_f / sqrt(10); descriptive validation variability, folds share training data, not independent sampling uncertainty.",
+  "leave_one_block_out": "Per fold and mean: RMSE_f(full minus j) - RMSE_f(full), for each block j in each set, with the same t9 fold interval.",
+  "unsupported_rows": "For every fuel and fold, classify each nominal held-out row (all frame rows in the fold) by three flags: municipality-year absent from training (M), brand_record_year absent (B), type_l1_record_year absent (T). Report counts for all 8 flag combinations and totals, per fold and summed; do not attribute overlaps to one cause. Euclidean frame defines the nominal rows (keys identical across metrics, as asserted in v2).",
+  "district_baseline_D079": {
+    "change": "Replace municipality^year by district^year in the FE-only formula and in every subset formula; district from the lookup joined on municipality.",
+    "scoring": "Two masks reported separately: (i) DIST_FULL = rows whose district-year, brand and type are present in the fold's training rows; (ii) MAIN_SUBSET = exactly the main v2 mask (a subset of DIST_FULL). Fit once per fold/subset, score on both masks.",
+    "unchanged": "folds, blocks (term sets from the same registry differences), subsets, Shapley definition, intervals.",
+    "order": "Run only after the main decomposition passes its checks."
+  },
+  "outputs": {
+    "main": "research_v2/results/spatial_prediction_v3_blocks/",
+    "district": "research_v2/results/spatial_prediction_v3_blocks_district/",
+    "code": "research_v2/code/run_spatial_blocks.R (new; may source helpers from run_spatial_cv.R but must not modify it)",
+    "figures": "research_v2/figures/D_rmse_ladder.{pdf,png}, D_shapley.{pdf,png}, D_shapley_district.{pdf,png}",
+    "files": "replication_gate.csv, fold_scores_subsets.csv (one row per fuel x metric x design x subset x fold incl. SSE, n, R2 terms), ladder_summary.csv, shapley_fold.csv, shapley_summary.csv, leave_one_out.csv, unsupported_breakdown.csv, failures.csv, warnings.txt, manifest.json (input/output SHA-256, spec sha256, R and package versions, elapsed time)"
+  },
+  "interpretation_rules": "Out-of-sample predictive contribution on the supported part of the sample, beyond the fixed-effect geography of the baseline; not a ranking of economic causes. Brand and type mostly substitute each other; report both sets. No variant, subset or fold is selected or dropped because of results."
+}

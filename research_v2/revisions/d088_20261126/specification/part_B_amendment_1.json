@@ -1,0 +1,13 @@
+{
+  "amends": "specification/part_B_frozen.json (sha256 291c05b6a240ae7189e2885314a1708cd06e3487053f39ef94b189d49c2d4d42)",
+  "frozen_utc": "2026-11-18T00:20:00Z",
+  "status": "POST-RESULT AMENDMENT — added after inspecting the a) direction results; labelled as such in every output and in the text.",
+  "reason": "Weekly direction agreement among movers is 0.96-0.99 in every scope (within brand, cross brand, national, district) and the site-frequency independence benchmark ignores the common weekly cost movement, so direction statistics cannot separate brand-level from market-wide co-movement. Stage 134, whose code the spec instructs to reuse, discriminated with exact equality of the change size. This amendment adds that statistic; it does not remove or replace any frozen statistic.",
+  "added_statistic": {
+    "E_equal_size": "Among ordered pairs of movers in the same cell and week: share with identical weekly change rounded to 0.1 cent (|delta_i - delta_j| < 0.05 c). Cell sums: sum over distinct rounded deltas v of m_v(m_v-1) / M(M-1).",
+    "scopes": "same four scopes and support rules as a) (cross-brand = all pairs minus within-identity pairs).",
+    "benchmark": "No parametric independence benchmark. The cross-brand value in the same geography and weeks is the comparison: it contains the common cost movement but not same-label co-movement.",
+    "panels": "main and constant-composition panel"
+  },
+  "outputs": "results/part_B_v1/sync_size_yearly_main.csv, sync_size_yearly_constant_panel.csv"
+}

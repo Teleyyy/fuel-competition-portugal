@@ -1,0 +1,12 @@
+{
+  "decision": "D-081",
+  "amends": "part_B_frozen.json (291c05b6…) and part_B_amendment_1.json (ab8f8472…); measure definition unchanged",
+  "frozen_utc": "2026-11-21T10:00:00Z",
+  "purpose": "Tax changes shift all brands by the same amount at once and mechanically raise equal-size agreement. Recompute amendment-1 E_equal_size excluding weeks with a tax change.",
+  "tax_calendar": "outputs/erse_fiscal_preflight_v1/daily_tax_calendar.csv (ISP unit rate, carbon addition, VAT rate by fuel and day; built from ERSE annex E events in annex_events.csv). Complete for every component from 2023-01-02 to 2026-07-26. 2022-05-09..2022-12-31: ISP and carbon missing (2022 portarias identified in C2 but not processed). Before 2022-05-09: no calendar in the repository.",
+  "csr": "Contribuicao de servico rodoviario is not tracked in the calendar for any year; its changes, if any, are not excluded. Stated as a limitation, no dates guessed.",
+  "tax_week_rule": "A weekly change Delta_t = P(Tuesday t) - P(Tuesday t-7) is a tax week for fuel f if ISP, carbon or VAT for f changes on any day d with t-7 < d <= t (day-over-day difference in the daily calendar).",
+  "comparison_period": "Tuesdays t with t-7 >= 2023-01-02 and t <= 2026-07-21 (complete calendar). Two versions on the same period: ALL_WEEKS and EXCLUDING_TAX_WEEKS. Years 2019-2022 reported only as CALENDAR_INCOMPLETE with the unfiltered values.",
+  "unchanged": "eligibility, support rules, scopes, panels (main and constant composition), rounding of changes to 0.1 c",
+  "outputs": "results/part_B_v1/sync_size_taxweeks.csv, tax_weeks.csv; code code/part_B_sync_size_taxweeks.py"
+}

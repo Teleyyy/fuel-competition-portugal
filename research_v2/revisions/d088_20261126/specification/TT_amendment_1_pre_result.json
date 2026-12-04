@@ -1,0 +1,32 @@
+{
+  "amends": "research_v2/specification/TT_travel_time_frozen.json (sha256 7ae63f148ee76f8b50c3d4404384accb61b7680a380909d60af49b1362874010)",
+  "decision": "D-086",
+  "status": "PRE-RESULT AMENDMENT — written before any estimation result. Only OSRM matrices P1/P2/P3 and attachment points existed; no regression, count or check had been run.",
+  "frozen_utc": "2026-11-21T20:55:00Z",
+  "owner_instruction": "Owner decisions after step 0, 2026-11-21.",
+  "1_km_reference": {
+    "rule": "In comparisons C1, C2, C3 and C6 the kilometre reference is the OSRM P1 distance from the same run (same network, same attachment). Matched thresholds km(t) in C6 use OSRM P1 km: median OSRM km over directed pairs (common-sample focals -> roster sites) whose P1 time lies in [0.95t, 1.05t].",
+    "km_grid": "OSRM-km bands and cumulative circles use the D-076 20 thresholds (0.5 ... 25 km); circle reference for C3 is 2.5 km OSRM.",
+    "control": "Existing D-076 directed-road km kept as a control: agreement OSRM km vs existing km (correlation, median difference, share of pairs with |diff| > 10%), and one S5 regression in OSRM km (bands and 1/2.5 km circles, extended composition) next to the megatable estimate. C3 also gates the existing-km version against spatial_prediction_v3_blocks."
+  },
+  "2_snapping": "D-051 attachment kept. The sites with attachment or OSRM snap distance > 50 m are reviewed and described; motorway-adjacent sites accessed from a junction are flagged; the rule is not changed.",
+  "3_lau": "Eurostat LAU 2021 (Census, NUTS 2021): research_v2/data/external/eurostat_lau/EU-27-LAU-2021-Census-NUTS-2021.xlsx (sha256 34a8a855ed9a148a562860960ae49402521776dbb5bcf52cb6d736ec4bd43990), sheet PT only; mainland NUTS3 starting PT1. Expected: 2,882 freguesias, DEGURBA 1/2/3 = 319/500/2,063, FUA Lisboa 153, FUA Porto 139; verified on load, mismatch reported.",
+  "4_assignment": "Stations (site_context_v2 coordinates) assigned to CAOP 2020 freguesias (DGT Cont_AAD_CAOP2020.zip from www.dgterritorio.gov.pt, sha256 218c7d97e15a124b284cc591c485a2540725c4d9251871f31e61139788fb19a6) by point in polygon in EPSG:3763; joined to TIPAU and LAU by the 6-digit DICOFRE code. Stations outside every polygon (coastline/estuary points) take the nearest freguesia and are listed; the count of unmatched codes is reported (expected zero).",
+  "5_urban_classifications": {
+    "main": "TIPAU 2025 (INE V05634, for the Census 2021 geography, CAOP 2020): research_v2/data/external/tipau/Exportacao_de_categorias_TIPAU2025.csv (sha256 45b46e83248e2c46d4fd13728de1e7ccfcfd767bb98d96f87208a67a3b1dbed5; owner export 2026-11-21). Urban = APU; rest = AMU + APR. Variant: urban = APU + AMU.",
+    "second_official": "DEGURBA 2021 of the LAU (freguesia): urban = 1 (cities); rest = 2 + 3. Variant: urban = 1 + 2.",
+    "project_labels": "Project station labels: DEGURBA 2021 level-1 class of the 1 km grid cell at the station (urban centre / urban cluster / rural; water cells use the land fallback degurba_l1_for_model), decision D-047 (2026-11-04), built by python/build_degurba_labels_v0.py (outputs/labels/degurba_2021_v0, carried in site_context_v2). Price-free (Eurostat grid only). Note: the 2.5/5/20 km thresholds in the project (D-038, 2026-10-31) are illustrative circle benchmarks from EC M.10652, not a station classification, so they are not used. Urban = urban centre; variant: urban centre + urban cluster.",
+    "use": "C2, C4 and the urban median minutes at 1.5 km (REACH rule) are computed under all three main definitions (and their variants for C2 and C4). Decision rules are applied to the main TIPAU definition; differing conclusions under other classifications are stated explicitly.",
+    "holm": "Holm in C2 within one classification (and profile); classifications reported side by side, never pooled into one family.",
+    "crosstabs": "Station-level cross-tabulations of agreement between the three classifications."
+  },
+  "6_P3_area": {
+    "new": "P3 slowdown applies to ways inside the CAOP 2020 freguesias belonging to FUA Lisboa (factor 1/1.39) and FUA Porto (1/1.469) per the LAU file.",
+    "previous": "P3 used the NUTS III polygons AML (Grande Lisboa + Peninsula de Setubal) and AMP from CAOP 2025.",
+    "reason": "TomTom measures congestion for whole agglomerations; the FUA is the official EU functional-urban-area definition.",
+    "superseded_files": "matrix_P3.csv and osrm_waypoints_P3.csv from the NUTS III P3 build are renamed with suffix _superseded_nuts3 (kept, never used in estimation); build_P3 is rebuilt as build_P3 after archiving the old one as build_P3_superseded_nuts3.",
+    "report": "Number of stations and of drivable graph edges (km network edges, midpoint rule) inside each FUA."
+  },
+  "7_tipau_file": "TIPAU file present; main classification is TIPAU 2025 (no fallback needed). Codes are 6-digit DICOFRE as in LAU CODE; checked before freezing: 3,092 freguesia rows (2,882 mainland + 210 islands), each listed once (APU 676, AMU 585, APR 1,831 nationally); no conflicts to resolve.",
+  "unchanged": "Everything else in the frozen specification."
+}
